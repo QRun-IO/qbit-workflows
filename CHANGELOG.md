@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `qqq-middleware-api` is no longer an optional dependency: the qbit needs it at runtime startup, so consumers now receive it transitively.
+- `qqq-frontend-material-dashboard` is now optional instead of leaking onto the runtime classpath of Next UI apps. The form adjusters and field rules this qbit adds for the legacy Material Dashboard UI are applied only when that module is present (`MaterialDashboardSupport.isAvailable()`).
+
 ### Added
 - Comprehensive README documentation following QQQ sub repo standards
 - Standard GitHub files (LICENSE, CHANGELOG, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT)
