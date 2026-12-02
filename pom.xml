@@ -77,7 +77,6 @@
       <dependency>
          <groupId>com.kingsrook.qqq</groupId>
          <artifactId>qqq-middleware-api</artifactId>
-         <optional>true</optional>
       </dependency>
       <dependency>
          <groupId>com.kingsrook.qqq</groupId>
@@ -88,6 +87,9 @@
          <groupId>com.kingsrook.qqq</groupId>
          <artifactId>qqq-frontend-material-dashboard</artifactId>
          <version>0.42.0-RC.2</version>
+         <!-- optional: only the legacy Material Dashboard UI uses the form adjusters / field rules this qbit adds; Next UI apps must not get it
+              transitively. Code touching its classes is guarded by MaterialDashboardSupport.isAvailable(). -->
+         <optional>true</optional>
       </dependency>
 
       <dependency>
