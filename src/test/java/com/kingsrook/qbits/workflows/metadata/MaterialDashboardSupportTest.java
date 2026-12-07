@@ -22,10 +22,19 @@
 package com.kingsrook.qbits.workflows.metadata;
 
 
+import java.net.URL;
+import java.net.URLClassLoader;
 import com.kingsrook.qbits.workflows.BaseTest;
+import com.kingsrook.qbits.workflows.WorkflowsQBitConfig;
+import com.kingsrook.qbits.workflows.WorkflowsQBitProducer;
+import com.kingsrook.qbits.workflows.definition.WorkflowsRegistry;
+import com.kingsrook.qbits.workflows.model.Workflow;
 import com.kingsrook.qbits.workflows.model.WorkflowTestAssertion;
 import com.kingsrook.qqq.backend.core.context.QContext;
+import com.kingsrook.qqq.backend.core.model.metadata.MetaDataProducerMultiOutput;
+import com.kingsrook.qqq.backend.core.model.metadata.QInstance;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldMetaData;
+import com.kingsrook.qqq.backend.core.model.metadata.tables.QTableMetaData;
 import com.kingsrook.qqq.frontend.materialdashboard.model.metadata.MaterialDashboardFieldMetaData;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,5 +59,67 @@ class MaterialDashboardSupportTest extends BaseTest
 
       QFieldMetaData variableName = QContext.getQInstance().getTable(WorkflowTestAssertion.TABLE_NAME).getField("variableName");
       assertThat(variableName.getSupplementalMetaData(MaterialDashboardFieldMetaData.TYPE)).isNotNull();
+   }
+
+
+
+   /*******************************************************************************
+    ** Simulates a Next-UI-only runtime classpath where qqq-frontend-material-dashboard
+    ** is absent: loading the FormAdjusterInterface implementations under
+    ** com.kingsrook.qbits.workflows throws NoClassDefFoundError, and
+    ** WorkflowsQBitProducer.produce() must skip them cleanly without failing.
+    *******************************************************************************/
+   @Test
+   void testProduceSucceedsWhenMaterialDashboardFormAdjustersCannotLoad() throws Exception
+   {
+      URL classesDir = WorkflowsQBitProducer.class.getProtectionDomain().getCodeSource().getLocation();
+      ClassLoader parent = Thread.currentThread().getContextClassLoader();
+      try(URLClassLoader blockingLoader = new URLClassLoader(new URL[] {classesDir}, parent)
+      {
+         @Override
+         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException
+         {
+            if(name.startsWith("com.kingsrook.qqq.frontend.materialdashboard."))
+            {
+               throw new ClassNotFoundException(name);
+            }
+            if(name.endsWith("FieldMetaDataAdjuster"))
+            {
+               Class<?> c = findClass(name);
+               if(resolve)
+               {
+                  resolveClass(c);
+               }
+               return (c);
+            }
+            return (super.loadClass(name, resolve));
+         }
+      })
+      {
+         Thread.currentThread().setContextClassLoader(blockingLoader);
+         try
+         {
+            QInstance instance = new QInstance();
+            MetaDataProducerMultiOutput output = new WorkflowsQBitProducer()
+               .withQBitConfig(new WorkflowsQBitConfig().withTableMetaDataCustomizer((i, table) ->
+               {
+                  table.setBackendName(MEMORY_BACKEND_NAME);
+                  return (table);
+               }))
+               .produce(instance);
+            output.addSelfToInstance(instance);
+
+            assertThat(instance.getTable(Workflow.TABLE_NAME)).isNotNull();
+            assertThat(instance.getTable(WorkflowTestAssertion.TABLE_NAME)).isNotNull();
+            assertThat(instance.getWidget(WorkflowEditorWidget.NAME)).isNotNull();
+            assertThat(WorkflowsRegistry.of(instance)).isNotNull();
+            assertThat(WorkflowsRegistry.of(instance).getWorkflowType("RecordWorkflow")).isNotNull();
+            assertThat(output.get(QTableMetaData.class, Workflow.TABLE_NAME)).isNotNull();
+         }
+         finally
+         {
+            Thread.currentThread().setContextClassLoader(parent);
+         }
+      }
    }
 }

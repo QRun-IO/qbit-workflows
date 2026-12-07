@@ -21,7 +21,11 @@
 package com.kingsrook.qbits.workflows;
 
 
+import java.io.IOException;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.List;
+import com.google.common.reflect.ClassPath;
 import com.kingsrook.qbits.workflows.definition.WorkflowsRegistry;
 import com.kingsrook.qbits.workflows.implementations.recordworkflows.RecordWorkflowsDefinition;
 import com.kingsrook.qbits.workflows.model.Workflow;
@@ -44,18 +48,26 @@ import com.kingsrook.qqq.backend.core.model.actions.tables.query.QCriteriaOperat
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QFilterCriteria;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QQueryFilter;
 import com.kingsrook.qqq.backend.core.model.automation.TableTrigger;
+import com.kingsrook.qqq.backend.core.model.metadata.MetaDataProducerHelper;
+import com.kingsrook.qqq.backend.core.model.metadata.MetaDataProducerInterface;
 import com.kingsrook.qqq.backend.core.model.metadata.MetaDataProducerMultiOutput;
+import com.kingsrook.qqq.backend.core.model.metadata.MetaDataProducerOutput;
 import com.kingsrook.qqq.backend.core.model.metadata.QInstance;
 import com.kingsrook.qqq.backend.core.model.metadata.code.QCodeReference;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldType;
 import com.kingsrook.qqq.backend.core.model.metadata.layout.QAppSection;
 import com.kingsrook.qqq.backend.core.model.metadata.processes.QProcessMetaData;
+import com.kingsrook.qqq.backend.core.model.metadata.qbits.QBitComponentMetaDataProducerInterface;
 import com.kingsrook.qqq.backend.core.model.metadata.qbits.QBitMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.qbits.QBitMetaDataProducer;
+import com.kingsrook.qqq.backend.core.model.metadata.qbits.QBitProductionContext;
+import com.kingsrook.qqq.backend.core.model.metadata.qbits.SourceQBitAware;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.QFieldSection;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.QTableMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.SectionFactory;
+import com.kingsrook.qqq.backend.core.utils.StringUtils;
+import static com.kingsrook.qqq.backend.core.logging.LogUtils.logPair;
 
 
 /*******************************************************************************
@@ -81,6 +93,155 @@ public class WorkflowsQBitProducer implements QBitMetaDataProducer<WorkflowsQBit
          .withConfig(getQBitConfig());
 
       return qBitMetaData;
+   }
+
+
+
+   /***************************************************************************
+    ** Override default classpath-wide produce() so optional-dependency classes
+    ** (e.g., FormAdjusterInterface implementations for the optional legacy
+    ** qqq-frontend-material-dashboard module) do not throw NoClassDefFoundError
+    ** when discovered during producer scanning on Next-UI-only classpaths.
+    ***************************************************************************/
+   @Override
+   @SuppressWarnings({"rawtypes", "unchecked"})
+   public MetaDataProducerMultiOutput produce(QInstance qInstance) throws QException
+   {
+      MetaDataProducerMultiOutput metaDataProducerMultiOutput = new MetaDataProducerMultiOutput();
+      QBitMetaData                qBitMetaData                = getQBitMetaData();
+      WorkflowsQBitConfig         qBitConfig                  = getQBitConfig();
+
+      qInstance.addQBit(qBitMetaData);
+      QBitProductionContext.pushQBitConfig(qBitConfig);
+      QBitProductionContext.pushMetaDataProducerMultiOutput(metaDataProducerMultiOutput);
+
+      try
+      {
+         qBitConfig.validate(qInstance);
+
+         List<MetaDataProducerInterface<?>> metaDataProducers = findWorkflowProducers(qInstance);
+         for(MetaDataProducerInterface<?> metaDataProducer : metaDataProducers)
+         {
+            if(metaDataProducer.getClass().equals(this.getClass()))
+            {
+               continue;
+            }
+
+            if(metaDataProducer instanceof QBitComponentMetaDataProducerInterface qBitComponentMetaDataProducer)
+            {
+               qBitComponentMetaDataProducer.setQBitConfig(qBitConfig);
+            }
+
+            if(!metaDataProducer.isEnabled())
+            {
+               LOG.debug("Not using producer which is not enabled", logPair("producer", metaDataProducer.getClass().getSimpleName()));
+               continue;
+            }
+
+            MetaDataProducerOutput output = metaDataProducer.produce(qInstance);
+            if(output instanceof QTableMetaData table)
+            {
+               if(qBitConfig.getTableMetaDataCustomizer() != null)
+               {
+                  output = qBitConfig.getTableMetaDataCustomizer().customizeMetaData(qInstance, table);
+               }
+               if(!StringUtils.hasContent(table.getBackendName()) && StringUtils.hasContent(qBitConfig.getDefaultBackendNameForTables()))
+               {
+                  table.setBackendName(qBitConfig.getDefaultBackendNameForTables());
+               }
+            }
+
+            if(output instanceof SourceQBitAware sourceQBitAware)
+            {
+               sourceQBitAware.setSourceQBitName(qBitMetaData.getName());
+            }
+
+            metaDataProducerMultiOutput.add(output);
+         }
+
+         postProduceActions(metaDataProducerMultiOutput, qInstance);
+         return (metaDataProducerMultiOutput);
+      }
+      finally
+      {
+         QBitProductionContext.popQBitConfig();
+         QBitProductionContext.popMetaDataProducerMultiOutput();
+      }
+   }
+
+
+
+   /***************************************************************************
+    ** Discover workflow producers, falling back to LinkageError-tolerant
+    ** subpackage scanning if optional-dependency classes (such as the legacy
+    ** qqq-frontend-material-dashboard FormAdjusterInterface implementations)
+    ** cannot be linked on a Next-UI-only classpath.
+    ***************************************************************************/
+   private List<MetaDataProducerInterface<?>> findWorkflowProducers(QInstance qInstance) throws QException
+   {
+      try
+      {
+         return (MetaDataProducerHelper.findProducers(qInstance, getPackageNameForFindingMetaDataProducers()));
+      }
+      catch(LinkageError e)
+      {
+         LOG.debug("Full package producer scan hit LinkageError (optional dependency absent); falling back to safe subpackage scan",
+            logPair("error", e.toString()));
+      }
+
+      List<MetaDataProducerInterface<?>> producers = new ArrayList<>();
+      producers.addAll(MetaDataProducerHelper.findProducers(qInstance, "com.kingsrook.qbits.workflows.model"));
+      producers.addAll(MetaDataProducerHelper.findProducers(qInstance, "com.kingsrook.qbits.workflows.processes"));
+
+      boolean     failOnProducerError = MetaDataProducerHelper.isFailOnProducerError(qInstance);
+      ClassLoader loader              = Thread.currentThread().getContextClassLoader();
+
+      try
+      {
+         ClassPath classPath = ClassPath.from(loader);
+         for(String subpackage : List.of("com.kingsrook.qbits.workflows.metadata", "com.kingsrook.qbits.workflows.implementations"))
+         {
+            for(ClassPath.ClassInfo info : classPath.getTopLevelClassesRecursive(subpackage))
+            {
+               Class<?> clazz;
+               try
+               {
+                  clazz = info.load();
+               }
+               catch(LinkageError e)
+               {
+                  LOG.debug("Skipping class whose optional dependency is unavailable during producer scan",
+                     logPair("class", info.getName()), logPair("error", e.toString()));
+                  continue;
+               }
+
+               if(Modifier.isAbstract(clazz.getModifiers()) || !MetaDataProducerInterface.class.isAssignableFrom(clazz))
+               {
+                  continue;
+               }
+
+               try
+               {
+                  producers.add((MetaDataProducerInterface<?>) clazz.getDeclaredConstructor().newInstance());
+               }
+               catch(Exception e)
+               {
+                  if(failOnProducerError)
+                  {
+                     throw (new QException("Error instantiating meta-data producer [" + clazz.getName() + "]", e));
+                  }
+                  LOG.warn("Error instantiating meta-data producer", e, logPair("class", clazz.getSimpleName()));
+               }
+            }
+         }
+      }
+      catch(IOException e)
+      {
+         throw (new QException("Error scanning workflow meta-data producers", e));
+      }
+
+      MetaDataProducerHelper.sortMetaDataProducers(producers);
+      return (producers);
    }
 
 
