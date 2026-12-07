@@ -23,11 +23,10 @@ package com.kingsrook.qbits.workflows.model;
 
 import java.io.Serializable;
 import java.time.Instant;
-import java.util.Set;
+import com.kingsrook.qbits.workflows.metadata.MaterialDashboardSupport;
 import com.kingsrook.qbits.workflows.metadata.WorkflowTestAssertionFilterWidget;
-import com.kingsrook.qbits.workflows.metadata.WorkflowTestAssertionScenarioIdFieldMetaDataAdjuster;
-import com.kingsrook.qbits.workflows.metadata.WorkflowTestAssertionVariableNameFieldMetaDataAdjuster;
 import com.kingsrook.qbits.workflows.metadata.WorkflowTestAssertionVariableNamePossibleValueSource;
+import com.kingsrook.qbits.workflows.metadata.WorkflowsMaterialDashboardMetaData;
 import com.kingsrook.qbits.workflows.tables.WorkflowTestAssertionTableCustomizer;
 import com.kingsrook.qqq.backend.core.actions.customizers.TableCustomizers;
 import com.kingsrook.qqq.backend.core.exceptions.QException;
@@ -44,11 +43,6 @@ import com.kingsrook.qqq.backend.core.model.metadata.producers.annotations.QMeta
 import com.kingsrook.qqq.backend.core.model.metadata.tables.QTableMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.SectionFactory;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.UniqueKey;
-import com.kingsrook.qqq.frontend.materialdashboard.model.metadata.MaterialDashboardFieldMetaData;
-import com.kingsrook.qqq.frontend.materialdashboard.model.metadata.MaterialDashboardTableMetaData;
-import com.kingsrook.qqq.frontend.materialdashboard.model.metadata.fieldrules.FieldRule;
-import com.kingsrook.qqq.frontend.materialdashboard.model.metadata.fieldrules.FieldRuleAction;
-import com.kingsrook.qqq.frontend.materialdashboard.model.metadata.fieldrules.FieldRuleTrigger;
 
 
 /*******************************************************************************
@@ -94,37 +88,14 @@ public class WorkflowTestAssertion extends QRecordEntity implements Serializable
          table.withCustomizer(TableCustomizers.PRE_INSERT_RECORD, new QCodeReference(WorkflowTestAssertionTableCustomizer.class));
          table.withCustomizer(TableCustomizers.PRE_UPDATE_RECORD, new QCodeReference(WorkflowTestAssertionTableCustomizer.class));
 
-         ///////////////////////////////////////////////////////////////////////////////
-         // when user changes the test scenario, we need to re-load the filter widget //
-         // as the scenario drives what table the filter could apply to               //
-         ///////////////////////////////////////////////////////////////////////////////
-         MaterialDashboardTableMetaData materialDashboardTableMetaData = MaterialDashboardTableMetaData.ofOrWithNew(table);
-         materialDashboardTableMetaData.withFieldRule(new FieldRule()
-            .withSourceField("workflowTestScenarioId")
-            .withTrigger(FieldRuleTrigger.ON_CHANGE)
-            .withAction(FieldRuleAction.RELOAD_WIDGET)
-            .withTargetWidget(WorkflowTestAssertionFilterWidget.NAME));
-
-         /////////////////////////////////////////////////////////////////////////////////////////
-         // also if scenario changes, need to clear out variable name and expected value fields //
-         /////////////////////////////////////////////////////////////////////////////////////////
-         QCodeReference scenarioIdFormAdjuster = new QCodeReference(WorkflowTestAssertionScenarioIdFieldMetaDataAdjuster.class);
-         table.getField("workflowTestScenarioId")
-            .withSupplementalMetaData(new MaterialDashboardFieldMetaData()
-               .withFormAdjusterIdentifier("WorkflowTestAssertion.workflowTestScenarioId")
-               .withFieldsToDisableWhileRunningAdjusters(Set.of("variableName", "expectedValue"))
-               .withOnChangeFormAdjuster(scenarioIdFormAdjuster));
-
-         ////////////////////////////////////////////////////////////////////
-         // when variable name changes, need to reset expected value field //
-         ////////////////////////////////////////////////////////////////////
-         QCodeReference variableNameFormAdjuster = new QCodeReference(WorkflowTestAssertionVariableNameFieldMetaDataAdjuster.class);
-         table.getField("variableName")
-            .withSupplementalMetaData(new MaterialDashboardFieldMetaData()
-               .withFormAdjusterIdentifier("WorkflowTestAssertion.variableName")
-               .withFieldsToDisableWhileRunningAdjusters(Set.of("expectedValue"))
-               .withOnChangeFormAdjuster(variableNameFormAdjuster)
-               .withOnLoadFormAdjuster(variableNameFormAdjuster));
+         /////////////////////////////////////////////////////////////////////////////////////
+         // form adjusters and field rules are a (legacy) material-dashboard feature - that //
+         // module is optional, so only touch its classes if it's present                   //
+         /////////////////////////////////////////////////////////////////////////////////////
+         if(MaterialDashboardSupport.isAvailable())
+         {
+            WorkflowsMaterialDashboardMetaData.customizeWorkflowTestAssertionTable(table);
+         }
 
          table.getField("queryFilterJson").withBehavior(new FilterJsonFieldDisplayValueFormatter());
 

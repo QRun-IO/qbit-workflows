@@ -26,7 +26,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import com.kingsrook.qbits.workflows.definition.OutboundLinkMode;
 import com.kingsrook.qbits.workflows.definition.WorkflowStepType;
 import com.kingsrook.qbits.workflows.execution.WorkflowExecutionContext;
@@ -34,6 +33,8 @@ import com.kingsrook.qbits.workflows.execution.WorkflowStepExecutorInterface;
 import com.kingsrook.qbits.workflows.execution.WorkflowStepOutput;
 import com.kingsrook.qbits.workflows.execution.WorkflowStepValidatorInterface;
 import com.kingsrook.qbits.workflows.implementations.WorkflowStepUtils;
+import com.kingsrook.qbits.workflows.metadata.MaterialDashboardSupport;
+import com.kingsrook.qbits.workflows.metadata.WorkflowsMaterialDashboardMetaData;
 import com.kingsrook.qbits.workflows.model.Workflow;
 import com.kingsrook.qbits.workflows.model.WorkflowRevision;
 import com.kingsrook.qbits.workflows.model.WorkflowStep;
@@ -54,7 +55,6 @@ import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldType;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.QTableMetaData;
 import com.kingsrook.qqq.backend.core.utils.StringUtils;
 import com.kingsrook.qqq.backend.core.utils.ValueUtils;
-import com.kingsrook.qqq.frontend.materialdashboard.model.metadata.MaterialDashboardFieldMetaData;
 import org.json.JSONObject;
 
 
@@ -78,6 +78,21 @@ public class UpdateInputRecordFieldStep extends WorkflowStepType implements Work
     *******************************************************************************/
    public UpdateInputRecordFieldStep()
    {
+      QFieldMetaData fieldNameField = new QFieldMetaData("fieldName", QFieldType.STRING)
+         .withLabel("Field")
+         .withPossibleValueSourceName(RecordWorkflowFieldNamePossibleValueSource.NAME)
+         .withGridColumns(12)
+         .withIsRequired(true);
+
+      /////////////////////////////////////////////////////////////////////////////////////
+      // form adjusters are a (legacy) material-dashboard feature - that module is       //
+      // optional, so only touch its classes if it's present (e.g., not in Next UI apps) //
+      /////////////////////////////////////////////////////////////////////////////////////
+      if(MaterialDashboardSupport.isAvailable())
+      {
+         WorkflowsMaterialDashboardMetaData.customizeUpdateInputRecordFieldNameField(fieldNameField);
+      }
+
       this.withName(NAME)
          .withOutboundLinkMode(OutboundLinkMode.ONE)
          .withLabel("Update Record Field")
@@ -86,16 +101,7 @@ public class UpdateInputRecordFieldStep extends WorkflowStepType implements Work
          .withValidator(new QCodeReference(getClass()))
          .withDescription("Update a value in a field on the record being processed")
          .withInputFields(List.of(
-            new QFieldMetaData("fieldName", QFieldType.STRING)
-               .withLabel("Field")
-               .withPossibleValueSourceName(RecordWorkflowFieldNamePossibleValueSource.NAME)
-               .withGridColumns(12)
-               .withIsRequired(true)
-               .withSupplementalMetaData(new MaterialDashboardFieldMetaData()
-                  .withFormAdjusterIdentifier("workflowStepType:updateInputRecordFieldStep:fieldName")
-                  .withFieldsToDisableWhileRunningAdjusters(Set.of("value"))
-                  .withOnChangeFormAdjuster(new QCodeReference(UpdateInputRecordFieldMetaDataAdjuster.class))
-                  .withOnLoadFormAdjuster(new QCodeReference(UpdateInputRecordFieldMetaDataAdjuster.class))),
+            fieldNameField,
             new QFieldMetaData("value", QFieldType.STRING).withGridColumns(12)
          ));
    }
