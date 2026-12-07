@@ -22,14 +22,14 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 
    <properties>
-      <qqq.version>4.1.0-RC.40</qqq.version> <!-- feeds qbit-build-parent's qqq-bom-pom import -->
+      <qqq.version>4.1.0-RC.41</qqq.version> <!-- feeds qbit-build-parent's qqq-bom-pom import -->
       <revision>0.114.0-RC.2</revision>
    </properties>
 
    <parent>
       <groupId>com.kingsrook</groupId>
       <artifactId>qbit-build-parent</artifactId>
-      <version>2.3.0-RC.1</version>
+      <version>2.3.0-RC.2</version>
    </parent>
 
    <groupId>com.kingsrook.qbits</groupId>
@@ -77,7 +77,6 @@
       <dependency>
          <groupId>com.kingsrook.qqq</groupId>
          <artifactId>qqq-middleware-api</artifactId>
-         <optional>true</optional>
       </dependency>
       <dependency>
          <groupId>com.kingsrook.qqq</groupId>
@@ -88,6 +87,9 @@
          <groupId>com.kingsrook.qqq</groupId>
          <artifactId>qqq-frontend-material-dashboard</artifactId>
          <version>0.42.0-RC.2</version>
+         <!-- optional: only the legacy Material Dashboard UI uses the form adjusters / field rules this qbit adds; Next UI apps must not get it
+              transitively. Code touching its classes is guarded by MaterialDashboardSupport.isAvailable(). -->
+         <optional>true</optional>
       </dependency>
 
       <dependency>
