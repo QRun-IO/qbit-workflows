@@ -23,7 +23,7 @@
 
    <properties>
       <qqq.version>4.1.0-RC.41</qqq.version> <!-- feeds qbit-build-parent's qqq-bom-pom import -->
-      <revision>0.114.0-RC.2</revision>
+      <revision>0.114.0-RC.3</revision>
    </properties>
 
    <parent>
