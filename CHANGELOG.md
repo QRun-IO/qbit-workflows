@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to QBit User Role Permissions will be documented in this file.
+All notable changes to QBit Workflows will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Proper project structure and documentation
 
 ### Changed
+- Build 0.114.0-RC.5 locally with QQQ 4.3.0-RC.1 and `qbit-build-parent` 3.0.0-RC.1. Keep Gitea publishing disabled.
+- Report unsupported workflow assertion types explicitly. Preserve CLI output for icon conversion and log conversion errors.
+- Retain the ColdTrack rights notice on `MakeBase64MUIIcon`. Review distribution rights before publishing the artifact.
 - Updated README to follow QQQ framework standards
 - Improved project documentation and structure
 - Enhanced GitHub repository setup

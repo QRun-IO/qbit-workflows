@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -178,6 +183,7 @@ public interface WorkflowTypeTesterInterface
          {
             case POSITIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.PASS, "Filter matched.");
             case NEGATIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.FAIL, "Filter matched, but was expected not to.");
+            default -> throw new IllegalArgumentException("Unsupported assertion type " + assertionType);
          }
       }
       else
@@ -186,6 +192,7 @@ public interface WorkflowTypeTesterInterface
          {
             case POSITIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.FAIL, "Filter did not match, but was expected to.");
             case NEGATIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.PASS, "As expected, filter did not match.");
+            default -> throw new IllegalArgumentException("Unsupported assertion type " + assertionType);
          }
       }
    }
@@ -233,6 +240,7 @@ public interface WorkflowTypeTesterInterface
             {
                case POSITIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.PASS, variableName + ": found [" + expectedValue + "] as expected.");
                case NEGATIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.FAIL, variableName + ": found [" + expectedValue + "] but was not expected to.");
+               default -> throw new IllegalArgumentException("Unsupported assertion type " + assertionType);
             }
          }
          else
@@ -241,6 +249,7 @@ public interface WorkflowTypeTesterInterface
             {
                case POSITIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.FAIL, variableName + ": did not find expected value [" + expectedValue + "].");
                case NEGATIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.PASS, variableName + ": as expected, did not find [" + expectedValue + "].");
+               default -> throw new IllegalArgumentException("Unsupported assertion type " + assertionType);
             }
          }
       }
@@ -255,6 +264,7 @@ public interface WorkflowTypeTesterInterface
             {
                case POSITIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.PASS, variableName + ": was blank as expected.");
                case NEGATIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.FAIL, variableName + ": was blank but was not expected to be.");
+               default -> throw new IllegalArgumentException("Unsupported assertion type " + assertionType);
             }
          }
          else if(Objects.equals(expectedValue, actualValue))
@@ -263,6 +273,7 @@ public interface WorkflowTypeTesterInterface
             {
                case POSITIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.PASS, variableName + ": was [" + expectedValue + "] as expected.");
                case NEGATIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.FAIL, variableName + ": was [" + expectedValue + "] but was not expected to be.");
+               default -> throw new IllegalArgumentException("Unsupported assertion type " + assertionType);
             }
          }
          else
@@ -271,6 +282,7 @@ public interface WorkflowTypeTesterInterface
             {
                case POSITIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.FAIL, variableName + ": was [" + actualValue + "] but expected [" + expectedValue + "].");
                case NEGATIVE -> setStatusAndMessage(workflowTestOutput, WorkflowTestStatus.PASS, variableName + ": was [" + actualValue + "] not [" + expectedValue + "] as expected.");
+               default -> throw new IllegalArgumentException("Unsupported assertion type " + assertionType);
             }
          }
       }

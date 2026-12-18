@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -101,8 +106,8 @@ public class WorkflowRunLog extends QRecordEntity implements Serializable
             .withSection(SectionFactory.defaultT2("inputRecordQqqTableId", "inputRecordId", "inputDataJson").withName("input").withGridColumns(6))
             .withSection(SectionFactory.defaultT2("hadError", "errorMessage").withName("output").withGridColumns(6))
             .withSection(SectionFactory.customT2("steps", new QIcon("polyline")).withWidgetName(childJoinName))
-            .withSection(SectionFactory.defaultT3("startTimestamp", "endTimestamp")).
-            withAssociation(new Association().withName(STEPS_ASSOCIATION_NAME).withJoinName(childJoinName).withAssociatedTableName(WorkflowRunLogStep.TABLE_NAME));
+            .withSection(SectionFactory.defaultT3("startTimestamp", "endTimestamp"))
+            .withAssociation(new Association().withName(STEPS_ASSOCIATION_NAME).withJoinName(childJoinName).withAssociatedTableName(WorkflowRunLogStep.TABLE_NAME));
 
          table.getField("hadError").withFieldAdornment(new FieldAdornment(AdornmentType.CHIP)
             .withValues(iconAndColorValues(false, "done", AdornmentType.ChipValues.COLOR_SUCCESS))
