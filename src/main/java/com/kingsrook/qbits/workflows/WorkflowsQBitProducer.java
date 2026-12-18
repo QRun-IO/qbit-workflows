@@ -30,6 +30,8 @@ import java.io.IOException;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
 import com.google.common.reflect.ClassPath;
 import com.kingsrook.qbits.workflows.definition.WorkflowsRegistry;
 import com.kingsrook.qbits.workflows.implementations.recordworkflows.RecordWorkflowsDefinition;
@@ -80,6 +82,8 @@ import static com.kingsrook.qqq.backend.core.logging.LogUtils.logPair;
  *******************************************************************************/
 public class WorkflowsQBitProducer implements QBitMetaDataProducer<WorkflowsQBitConfig>
 {
+   private static final String VERSION = ResourceBundle.getBundle("com.kingsrook.qbits.workflows.artifact", Locale.ROOT).getString("version");
+
    private WorkflowsQBitConfig workflowsQBitConfig;
 
 
@@ -93,7 +97,7 @@ public class WorkflowsQBitProducer implements QBitMetaDataProducer<WorkflowsQBit
       QBitMetaData qBitMetaData = new QBitMetaData()
          .withGroupId("com.kingsrook.qbits")
          .withArtifactId("workflows")
-         .withVersion("0.1.11")
+         .withVersion(VERSION)
          .withNamespace(getNamespace())
          .withConfig(getQBitConfig());
 
