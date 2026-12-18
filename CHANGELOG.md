@@ -18,8 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Build 0.114.0-RC.5 locally with QQQ 4.3.0-RC.1 and `qbit-build-parent` 3.0.0-RC.1. Keep Gitea publishing disabled.
-- Report unsupported workflow assertion types explicitly. Preserve CLI output for icon conversion and log conversion errors.
-- Retain the ColdTrack rights notice on `MakeBase64MUIIcon`. Review distribution rights before publishing the artifact.
+- Report unsupported workflow assertion types explicitly. Keep the icon converter as a standalone tool under `tools/icon-converter` outside the Maven source roots.
+- Retain the ColdTrack rights notice on `MakeBase64MUIIcon`. The utility is no longer on the library classpath. Review rights before distributing its source.
 - Updated README to follow QQQ framework standards
 - Improved project documentation and structure
 - Enhanced GitHub repository setup
