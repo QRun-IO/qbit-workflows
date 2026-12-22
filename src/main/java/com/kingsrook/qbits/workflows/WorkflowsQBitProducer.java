@@ -1,28 +1,38 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
  * contact@kingsrook.com
  * https://github.com/Kingsrook/
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU Affero General Public License for more details.
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU Affero General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
 package com.kingsrook.qbits.workflows;
 
 
+import java.io.IOException;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import com.google.common.reflect.ClassPath;
 import com.kingsrook.qbits.workflows.definition.WorkflowsRegistry;
 import com.kingsrook.qbits.workflows.implementations.recordworkflows.RecordWorkflowsDefinition;
 import com.kingsrook.qbits.workflows.model.Workflow;
@@ -45,18 +55,26 @@ import com.kingsrook.qqq.backend.core.model.actions.tables.query.QCriteriaOperat
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QFilterCriteria;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QQueryFilter;
 import com.kingsrook.qqq.backend.core.model.automation.TableTrigger;
+import com.kingsrook.qqq.backend.core.model.metadata.MetaDataProducerHelper;
+import com.kingsrook.qqq.backend.core.model.metadata.MetaDataProducerInterface;
 import com.kingsrook.qqq.backend.core.model.metadata.MetaDataProducerMultiOutput;
+import com.kingsrook.qqq.backend.core.model.metadata.MetaDataProducerOutput;
 import com.kingsrook.qqq.backend.core.model.metadata.QInstance;
 import com.kingsrook.qqq.backend.core.model.metadata.code.QCodeReference;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldType;
 import com.kingsrook.qqq.backend.core.model.metadata.layout.QAppSection;
 import com.kingsrook.qqq.backend.core.model.metadata.processes.QProcessMetaData;
+import com.kingsrook.qqq.backend.core.model.metadata.qbits.QBitComponentMetaDataProducerInterface;
 import com.kingsrook.qqq.backend.core.model.metadata.qbits.QBitMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.qbits.QBitMetaDataProducer;
+import com.kingsrook.qqq.backend.core.model.metadata.qbits.QBitProductionContext;
+import com.kingsrook.qqq.backend.core.model.metadata.qbits.SourceQBitAware;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.QFieldSection;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.QTableMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.SectionFactory;
+import com.kingsrook.qqq.backend.core.utils.StringUtils;
+import static com.kingsrook.qqq.backend.core.logging.LogUtils.logPair;
 
 
 /*******************************************************************************
@@ -64,6 +82,8 @@ import com.kingsrook.qqq.backend.core.model.metadata.tables.SectionFactory;
  *******************************************************************************/
 public class WorkflowsQBitProducer implements QBitMetaDataProducer<WorkflowsQBitConfig>
 {
+   private static final String VERSION = ResourceBundle.getBundle("com.kingsrook.qbits.workflows.artifact", Locale.ROOT).getString("version");
+
    private WorkflowsQBitConfig workflowsQBitConfig;
 
 
@@ -77,11 +97,160 @@ public class WorkflowsQBitProducer implements QBitMetaDataProducer<WorkflowsQBit
       QBitMetaData qBitMetaData = new QBitMetaData()
          .withGroupId("com.kingsrook.qbits")
          .withArtifactId("workflows")
-         .withVersion("0.1.11")
+         .withVersion(VERSION)
          .withNamespace(getNamespace())
          .withConfig(getQBitConfig());
 
       return qBitMetaData;
+   }
+
+
+
+   /***************************************************************************
+    ** Override default classpath-wide produce() so optional-dependency classes
+    ** (e.g., FormAdjusterInterface implementations for the optional legacy
+    ** qqq-frontend-material-dashboard module) do not throw NoClassDefFoundError
+    ** when discovered during producer scanning on Next-UI-only classpaths.
+    ***************************************************************************/
+   @Override
+   @SuppressWarnings({"rawtypes", "unchecked"})
+   public MetaDataProducerMultiOutput produce(QInstance qInstance) throws QException
+   {
+      MetaDataProducerMultiOutput metaDataProducerMultiOutput = new MetaDataProducerMultiOutput();
+      QBitMetaData                qBitMetaData                = getQBitMetaData();
+      WorkflowsQBitConfig         qBitConfig                  = getQBitConfig();
+
+      qInstance.addQBit(qBitMetaData);
+      QBitProductionContext.pushQBitConfig(qBitConfig);
+      QBitProductionContext.pushMetaDataProducerMultiOutput(metaDataProducerMultiOutput);
+
+      try
+      {
+         qBitConfig.validate(qInstance);
+
+         List<MetaDataProducerInterface<?>> metaDataProducers = findWorkflowProducers(qInstance);
+         for(MetaDataProducerInterface<?> metaDataProducer : metaDataProducers)
+         {
+            if(metaDataProducer.getClass().equals(this.getClass()))
+            {
+               continue;
+            }
+
+            if(metaDataProducer instanceof QBitComponentMetaDataProducerInterface qBitComponentMetaDataProducer)
+            {
+               qBitComponentMetaDataProducer.setQBitConfig(qBitConfig);
+            }
+
+            if(!metaDataProducer.isEnabled())
+            {
+               LOG.debug("Not using producer which is not enabled", logPair("producer", metaDataProducer.getClass().getSimpleName()));
+               continue;
+            }
+
+            MetaDataProducerOutput output = metaDataProducer.produce(qInstance);
+            if(output instanceof QTableMetaData table)
+            {
+               if(qBitConfig.getTableMetaDataCustomizer() != null)
+               {
+                  output = qBitConfig.getTableMetaDataCustomizer().customizeMetaData(qInstance, table);
+               }
+               if(!StringUtils.hasContent(table.getBackendName()) && StringUtils.hasContent(qBitConfig.getDefaultBackendNameForTables()))
+               {
+                  table.setBackendName(qBitConfig.getDefaultBackendNameForTables());
+               }
+            }
+
+            if(output instanceof SourceQBitAware sourceQBitAware)
+            {
+               sourceQBitAware.setSourceQBitName(qBitMetaData.getName());
+            }
+
+            metaDataProducerMultiOutput.add(output);
+         }
+
+         postProduceActions(metaDataProducerMultiOutput, qInstance);
+         return (metaDataProducerMultiOutput);
+      }
+      finally
+      {
+         QBitProductionContext.popQBitConfig();
+         QBitProductionContext.popMetaDataProducerMultiOutput();
+      }
+   }
+
+
+
+   /***************************************************************************
+    ** Discover workflow producers, falling back to LinkageError-tolerant
+    ** subpackage scanning if optional-dependency classes (such as the legacy
+    ** qqq-frontend-material-dashboard FormAdjusterInterface implementations)
+    ** cannot be linked on a Next-UI-only classpath.
+    ***************************************************************************/
+   private List<MetaDataProducerInterface<?>> findWorkflowProducers(QInstance qInstance) throws QException
+   {
+      try
+      {
+         return (MetaDataProducerHelper.findProducers(qInstance, getPackageNameForFindingMetaDataProducers()));
+      }
+      catch(LinkageError e)
+      {
+         LOG.debug("Full package producer scan hit LinkageError (optional dependency absent); falling back to safe subpackage scan",
+            logPair("error", e.toString()));
+      }
+
+      List<MetaDataProducerInterface<?>> producers = new ArrayList<>();
+      producers.addAll(MetaDataProducerHelper.findProducers(qInstance, "com.kingsrook.qbits.workflows.model"));
+      producers.addAll(MetaDataProducerHelper.findProducers(qInstance, "com.kingsrook.qbits.workflows.processes"));
+
+      boolean     failOnProducerError = MetaDataProducerHelper.isFailOnProducerError(qInstance);
+      ClassLoader loader              = Thread.currentThread().getContextClassLoader();
+
+      try
+      {
+         ClassPath classPath = ClassPath.from(loader);
+         for(String subpackage : List.of("com.kingsrook.qbits.workflows.metadata", "com.kingsrook.qbits.workflows.implementations"))
+         {
+            for(ClassPath.ClassInfo info : classPath.getTopLevelClassesRecursive(subpackage))
+            {
+               Class<?> clazz;
+               try
+               {
+                  clazz = info.load();
+               }
+               catch(LinkageError e)
+               {
+                  LOG.debug("Skipping class whose optional dependency is unavailable during producer scan",
+                     logPair("class", info.getName()), logPair("error", e.toString()));
+                  continue;
+               }
+
+               if(Modifier.isAbstract(clazz.getModifiers()) || !MetaDataProducerInterface.class.isAssignableFrom(clazz))
+               {
+                  continue;
+               }
+
+               try
+               {
+                  producers.add((MetaDataProducerInterface<?>) clazz.getDeclaredConstructor().newInstance());
+               }
+               catch(Exception e)
+               {
+                  if(failOnProducerError)
+                  {
+                     throw (new QException("Error instantiating meta-data producer [" + clazz.getName() + "]", e));
+                  }
+                  LOG.warn("Error instantiating meta-data producer", e, logPair("class", clazz.getSimpleName()));
+               }
+            }
+         }
+      }
+      catch(IOException e)
+      {
+         throw (new QException("Error scanning workflow meta-data producers", e));
+      }
+
+      MetaDataProducerHelper.sortMetaDataProducers(producers);
+      return (producers);
    }
 
 
@@ -144,7 +313,7 @@ public class WorkflowsQBitProducer implements QBitMetaDataProducer<WorkflowsQBit
          .withTable(WorkflowTestRunScenario.TABLE_NAME)
          .withTable(WorkflowTestOutput.TABLE_NAME)
 
-      );
+         );
    }
 
 
@@ -173,8 +342,9 @@ public class WorkflowsQBitProducer implements QBitMetaDataProducer<WorkflowsQBit
       tableTriggerTable.withField(new QFieldMetaData("workflowId", QFieldType.INTEGER)
          .withBackendName("workflow_id")
          .withPossibleValueSourceName(Workflow.TABLE_NAME)
-         .withPossibleValueSourceFilter(new QQueryFilter(
-            new QFilterCriteria("tableName", QCriteriaOperator.EQUALS, "${input.tableName}"))));
+         .withPossibleValueSourceFilter(new QQueryFilter()
+            .withCriteria(new QFilterCriteria("workflowTypeName", QCriteriaOperator.EQUALS, RecordWorkflowsDefinition.WORKFLOW_TYPE))
+            .withCriteria(new QFilterCriteria("tableName", QCriteriaOperator.EQUALS, "${input.tableName}"))));
 
       //////////////////////////////////////////////////////////////////////////////
       // place workflowId field after scriptId in whatever section scriptId is in //

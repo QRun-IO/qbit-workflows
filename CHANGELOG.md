@@ -1,11 +1,15 @@
 # Changelog
 
-All notable changes to QBit User Role Permissions will be documented in this file.
+All notable changes to QBit Workflows will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Fixed
+- `qqq-middleware-api` is no longer an optional dependency: the qbit needs it at runtime startup, so consumers now receive it transitively.
+- `qqq-frontend-material-dashboard` is now optional instead of leaking onto the runtime classpath of Next UI apps. The form adjusters and field rules this qbit adds for the legacy Material Dashboard UI are applied only when that module is present (`MaterialDashboardSupport.isAvailable()`), and `WorkflowsQBitProducer.produce()` falls back to `LinkageError`-tolerant subpackage scanning so `FormAdjusterInterface` classes do not fail producer discovery when the optional module is absent.
 
 ### Added
 - Comprehensive README documentation following QQQ sub repo standards
@@ -13,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Proper project structure and documentation
 
 ### Changed
+- Build 0.114.0-RC.5 locally with QQQ 4.3.0-RC.1 and `qbit-build-parent` 3.0.0-RC.1. Keep Gitea publishing disabled.
+- Report unsupported workflow assertion types explicitly. Keep the icon converter as a standalone tool under `tools/icon-converter` outside the Maven source roots.
+- Retain the ColdTrack rights notice on `MakeBase64MUIIcon`. The utility is no longer on the library classpath. Review rights before distributing its source.
 - Updated README to follow QQQ framework standards
 - Improved project documentation and structure
 - Enhanced GitHub repository setup

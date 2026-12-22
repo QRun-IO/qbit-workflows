@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2022-2023 ColdTrack
+ * SPDX-License-Identifier: LicenseRef-ColdTrack-All-Rights-Reserved
+ */
+
+/*
  * Copyright © 2022-2023. ColdTrack <contact@coldtrack.com>.  All Rights Reserved.
  */
 
@@ -6,8 +11,10 @@ package com.kingsrook.qbits.workflows.tools;
 
 
 import java.io.File;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import com.kingsrook.qqq.backend.core.logging.QLogger;
 import com.kingsrook.qqq.backend.core.utils.StringUtils;
 import org.apache.commons.io.FileUtils;
 
@@ -18,6 +25,8 @@ import org.apache.commons.io.FileUtils;
  *******************************************************************************/
 public class MakeBase64MUIIcon
 {
+   private static final QLogger LOG = QLogger.getLogger(MakeBase64MUIIcon.class);
+
    private String iconName = null;
    private String dir = null;
 
@@ -41,6 +50,16 @@ public class MakeBase64MUIIcon
     *******************************************************************************/
    public Integer run()
    {
+      return (run(System.out));
+   }
+
+
+
+   /*******************************************************************************
+    ** Write just the data URL to the requested output stream for CLI consumers.
+    *******************************************************************************/
+   Integer run(PrintStream output)
+   {
       try
       {
          String js = FileUtils.readFileToString(new File(dir + iconName + ".js"), StandardCharsets.UTF_8);
@@ -57,25 +76,22 @@ public class MakeBase64MUIIcon
                path = line.split("\"", 3)[1];
             }
          }
-         // System.out.println(path);
 
          String svg = """
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
                <path d="%s"/>
             </svg>
             """.formatted(path);
-         // System.out.println(svg);
 
          String base64 = Base64.getEncoder().encodeToString(svg.getBytes());
-         // System.out.println(base64);
 
          String imageUrl = "data:image/svg+xml;base64," + base64;
 
-         System.out.println(imageUrl);
+         output.println(imageUrl);
       }
       catch(Exception e)
       {
-         e.printStackTrace();
+         LOG.error("Could not convert material icon", e);
          return (1);
       }
 
